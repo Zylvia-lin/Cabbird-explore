@@ -50,18 +50,15 @@
     },
     {
       "id": "cabbird.unity.il2cpp",
-      "minVersion": 1,
-      "optional": true
+      "minVersion": 1
     },
     {
       "id": "cabbird.unity.player",
-      "minVersion": 1,
-      "optional": true
+      "minVersion": 1
     },
     {
       "id": "cabbird.unity.player-teleport",
-      "minVersion": 1,
-      "optional": true
+      "minVersion": 1
     }
   ],
   "capabilities": [

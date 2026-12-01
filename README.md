@@ -54,7 +54,7 @@ Cabbird-explore/
 - **Game 域**（`Update`）：执行 `cabbird.unity.il2cpp` 增量扫描、服务器完成态复检、路线计算、AOI 刷新与传送请求提交。
 - **Render 域**（`Draw`）：只读原子快照渲染三分页 UI，零 IL2CPP 调用、零阻塞 I/O。
 
-插件仅申请最小必需权限，**不申请** `memory-read`、`memory-write` 与 `interop-hook`；游戏运行时服务（`cabbird.unity.il2cpp`、`cabbird.unity.player`、`cabbird.unity.player-teleport`）均声明为 `optional: true`，在离线 UI 预览环境下可优雅降级加载。
+插件仅申请最小必需权限，**不申请** `memory-read`、`memory-write` 与 `interop-hook`；游戏运行时服务（`cabbird.unity.il2cpp`、`cabbird.unity.player`、`cabbird.unity.player-teleport`）均声明为必需依赖，与 `Collectibles` 等内建插件一致——未注入游戏前宿主会将其保持在「等待服务」状态，待游戏运行时就绪后自动加载。
 
 ---
 

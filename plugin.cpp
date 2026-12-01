@@ -197,7 +197,7 @@ struct Context {
     CabbirdGenerationHandleV1 scanHotkeyHandle{};
     CaptureTarget captureTarget{CaptureTarget::None};
     std::uint32_t hotkeyErrorCode{};
-    std::array<std::uint8_t, 32> captureKeys{};
+    CabbirdInputSnapshotV1 captureInput{sizeof(captureInput)};
 
     std::atomic<bool> running{false};
     std::atomic<std::shared_ptr<const Settings>> options;
@@ -241,25 +241,8 @@ void LogMessage(const Context& c, std::uint32_t level, std::string_view msg) {
     if (c.core && c.core->log) c.core->log(c.core->user, level, StringView(msg));
 }
 
-bool KeyBitDown(const std::array<std::uint8_t, 32>& keys, unsigned vk) noexcept {
-    return vk < 256U && (keys[vk >> 3U] & (1U << (vk & 7U))) != 0;
-}
-
-std::array<std::uint8_t, 32> SampleCaptureKeys(const Context& c) noexcept {
-    std::array<std::uint8_t, 32> keys{};
-    if (c.input && c.input->snapshot) {
-        CabbirdInputSnapshotV1 snap{sizeof(snap)};
-        if (Succeeded(c.input->snapshot(c.input->user, &snap)) && snap.sequence != 0) {
-            std::memcpy(keys.data(), snap.keys, sizeof(keys));
-            return keys;
-        }
-    }
-    // Fallback for non-injected preview host where InputService has no live game frames.
-    for (std::uint32_t vk = VK_BACK; vk < 256U; ++vk) {
-        if ((GetAsyncKeyState(static_cast<int>(vk)) & 0x8000) != 0)
-            keys[vk >> 3U] |= static_cast<std::uint8_t>(1U << (vk & 7U));
-    }
-    return keys;
+bool KeyDown(const CabbirdInputSnapshotV1& snap, unsigned vk) noexcept {
+    return vk < 256U && (snap.keys[vk >> 3U] & (1U << (vk & 7U))) != 0;
 }
 
 bool PlayerValid(const CabbirdUnityPlayerSnapshotV1& p) noexcept {
@@ -751,17 +734,18 @@ CabbirdStatusV1 CABBIRD_CALL GameTick(void* raw, const CabbirdIl2CppApiV1* api) 
 // ============================================================================
 
 void PollHotkeyCaptureLocked(Context& c) {
-    if (c.captureTarget == CaptureTarget::None || !c.ui) return;
+    if (c.captureTarget == CaptureTarget::None || !c.ui || !c.input || !c.input->snapshot) return;
     if ((c.ui->frame_state(c.ui->user) & CABBIRD_UI_FRAME_V1_WINDOW_FOCUSED) == 0) {
         c.captureTarget = CaptureTarget::None;
         return;
     }
-    const auto keys = SampleCaptureKeys(c);
+    CabbirdInputSnapshotV1 snap{sizeof(snap)};
+    if (!Succeeded(c.input->snapshot(c.input->user, &snap))) return;
 
     for (std::uint32_t vk = VK_BACK; vk < 256U; ++vk) {
         if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LSHIFT || vk == VK_RSHIFT ||
-            vk == VK_LCONTROL || vk == VK_RCONTROL || vk == VK_LMENU || vk == VK_RMENU || !KeyBitDown(keys, vk) ||
-            KeyBitDown(c.captureKeys, vk))
+            vk == VK_LCONTROL || vk == VK_RCONTROL || vk == VK_LMENU || vk == VK_RMENU || !KeyDown(snap, vk) ||
+            KeyDown(c.captureInput, vk))
             continue;
         const CaptureTarget target = c.captureTarget;
         c.captureTarget = CaptureTarget::None;
@@ -787,10 +771,6 @@ void PollHotkeyCaptureLocked(Context& c) {
             if (Succeeded(st)) {
                 settingKey = nextKey;
                 c.hotkeyErrorCode = 0;
-            } else if (st.code == CABBIRD_STATUS_V1_UNAVAILABLE) {
-                // Offline preview host has no live input dispatcher: persist the key so it binds on game start.
-                settingKey = nextKey;
-                c.hotkeyErrorCode = 0;
             } else {
                 c.hotkeyErrorCode = st.code;
             }
@@ -811,7 +791,7 @@ void PollHotkeyCaptureLocked(Context& c) {
         }
         break;
     }
-    c.captureKeys = keys;
+    c.captureInput = snap;
 }
 
 void DrawHotkeyRowLocked(Context& c, const char* labelKey, const char* labelFallback, CaptureTarget target,
@@ -827,8 +807,7 @@ void DrawHotkeyRowLocked(Context& c, const char* labelKey, const char* labelFall
     if (ui->button(ui->user, StringView(btnLabel), 140.0f, 0.0f)) {
         if (capturing) {
             c.captureTarget = CaptureTarget::None;
-        } else {
-            c.captureKeys = SampleCaptureKeys(c);
+        } else if (Succeeded(c.input->snapshot(c.input->user, &c.captureInput))) {
             c.captureTarget = target;
             c.hotkeyErrorCode = 0;
         }
@@ -1165,12 +1144,10 @@ CabbirdStatusV1 CABBIRD_CALL Load(const CabbirdHostApiV1* host, void** output) n
         if (!c->core || !c->core->log || !c->ui || !c->ui->text || !c->ui->button || !c->ui->button_enabled ||
             !c->ui->checkbox || !c->ui->slider_float || !c->ui->input_text || !c->ui->separator || !c->windows ||
             !c->windows->register_window || !c->windows->release_window || !c->windows->begin || !c->windows->end ||
-            !c->input || !c->input->snapshot || !c->input->register_hotkey || !c->input->release_hotkey)
+            !c->input || !c->input->snapshot || !c->input->register_hotkey || !c->input->release_hotkey ||
+            !c->il2cpp || !c->il2cpp->with_runtime || !c->il2cpp->release_handles || !c->player ||
+            !c->player->snapshot || !c->teleport || !c->teleport->teleport)
             return Status(CABBIRD_STATUS_V1_UNAVAILABLE);
-
-        if (c->il2cpp && (!c->il2cpp->with_runtime || !c->il2cpp->release_handles)) c->il2cpp = nullptr;
-        if (c->player && !c->player->snapshot) c->player = nullptr;
-        if (c->teleport && !c->teleport->teleport) c->teleport = nullptr;
 
         const auto bound = c->configStore.Bind(host, kConfigName, BuildSchema());
         if (!Succeeded(bound)) return bound;
