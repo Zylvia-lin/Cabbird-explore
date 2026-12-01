@@ -1,39 +1,114 @@
 # WorldExplorer（探索导航）
 
-面向 [Cabbird](https://github.com/CabbirdAP/Cabbird) 的独立大世界探索导航插件（纯公开 C ABI v1 + 运行时 IL2CPP 反射，无硬编码 RVA/偏移）。
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
+[![Cabbird ABI](https://img.shields.io/badge/Cabbird%20SDK-ABI%20v1-brightgreen.svg)](https://github.com/CabbirdAP/Cabbird)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-lightgrey.svg)](https://learn.microsoft.com/windows/)
+[![License](https://img.shields.io/badge/License-AGPL--3.0--only-orange.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
-## 功能
-- **全图扫描与详细分类**：扫描当前地图的 **解谜**（谜题宝箱、解谜可破坏物、AOI 解谜机关/物件、修复机关）、**宝箱**（木/银/铁/金/敌群/通用/交互宝箱）与 **特殊拾取**（书籍、星芒、奇波蛋、特殊收集物、图鉴收集物、可破坏物；已排除普通采集物与矿石）。
-- **屏蔽已完成与自定义筛选**：通过 `ServerMap.GetObjectServerCompleteState` 过滤已完成点位，支持按大类/细分类别、距离、关键词、未知状态及手动忽略列表筛选，并通过 `cabbird.config` 持久化配置。
-- **自定义快捷键顺序传送**：支持自定义绑定「传送下一个 / 传送上一个 / 重新扫描」快捷键，支持最近邻路线、距玩家最近与 Map ID 排序，传送前实时复检完成态自动跳过已完成目标，并支持到达时刷新 AOI。
+**WorldExplorer** 是面向 [Cabbird](https://github.com/CabbirdAP/Cabbird) 平台开发的独立大世界探索导航插件（Plugin ID：`cabbird.world-explorer`）。
 
-## 构建方法
+插件完全基于 **Cabbird 公开 C ABI v1** 与 **运行时 IL2CPP 元数据反射**实现，**无硬编码内存偏移、无 RVA 签名依赖、无代码 Hook**，具备良好的跨版本兼容性，可独立维护并无缝对接上游 Cabbird 框架更新。
 
-### 1. 拉取（或更新）上游 Cabbird 框架
-将官方仓库克隆到本仓库根目录下的 `Cabbird/`（已在 `.gitignore` 中忽略，互不干扰）：
+---
+
+## 核心特性
+
+- **全图增量扫描**：采用分帧预算式扫描（Game 域每帧限量处理，避免卡顿），一次性拉取当前整张地图的目标数据并在内存中即时筛选，无需因修改筛选条件而重复扫描。
+- **多源融合与详细分类**：综合静态地图表、AOI 空间注册表、官方图鉴表与已加载交互对象，自动归类为 **解谜 / 宝箱 / 特殊拾取** 三大类及细分子类，并优先展示游戏内本地化名称。
+- **服务器完成态屏蔽**：直接查询 `ServerMap.GetObjectServerCompleteState` 过滤已完成目标；触发快捷键传送前实时复检完成状态，自动跳过刚完成的点位，同时支持手动单点忽略与一键恢复。
+- **自定义快捷键顺序导航**：通过 `cabbird.input` 绑定 **传送下一个 / 传送上一个 / 重新扫描** 快捷键（支持冲突检测与 `Esc` 取消 / `Backspace` 清除）；支持 **最近邻贪心路线 / 距玩家最近 / Map ID** 三种排序模式、可调落地高度偏移与到达后自动刷新 AOI。
+- **配置持久化与本地化**：全部筛选状态、屏蔽子类、手动忽略点位、排序偏好与快捷键设置均经由 `cabbird.config` + `ConfigSaveQueue` 异步落盘；界面文案完整接入 `cabbird.localization`（`zh-CN`）。
+
+---
+
+## 分类体系
+
+| 大类 | 数据来源 | 包含细分类别 | 说明 |
+| :--- | :--- | :--- | :--- |
+| **解谜** | `LocalMap`、`WorldAOIMgr`、`WorldInteractManager` | 谜题宝箱（`PuzzleChestItem`）、解谜可破坏物（`PlayableBreakableItem`）、解谜机关（`AOIItemPlayable`）、解谜物件（`AOIItem_PlayableObject`）、修复机关（`RepairWorldItemAction` / `ChangeUnitStateAction`） | 动态枚举 `EWorldObjectType` 中与解谜/玩法相关的类型并合并 AOI 节点 |
+| **宝箱** | `LocalMap`、`WorldInteractManager` | 木宝箱、铁宝箱、银宝箱、金宝箱、敌群宝箱（`ChestEnemies`）、通用宝箱（`Chest`）、交互宝箱（`DirectSendMessageAction` / `SetWorldObjComplete` 等） | 排除仅作提示用途的 `ChestTipsAction` |
+| **特殊拾取** | `LocalMap`、`TDWorldCollectingTable`、`WorldInteractManager` | 书籍（`PickUpBookAction`）、星芒（`PickupAstraxiomAction`）、特殊收集物（`Oculus`）、奇波蛋（`KiboEgg`）、图鉴收集物（按 `TDWorldCollectingType` 细分）、可破坏物（`BreakableItem`） | **已排除**普通采集物（`SimpleCollectionAction`）、矿石/敲击采集节点（`HitCollectionAction`）及未归类普通地图物品 |
+
+> 所有细分类别均可在插件的「分类筛选」分页中按 `未完成/总数` 单独勾选或屏蔽。
+
+---
+
+## 架构与权限设计
+
+### 项目结构
+
+```text
+Cabbird-explore/
+├── CMakeLists.txt        # 独立构建入口（支持已安装 CabbirdSDK 或本地 Cabbird 源码树）
+├── manifest.json         # Cabbird 插件清单（Schema v2，最小权限声明）
+├── plugin.cpp            # 生命周期、配置持久化、快捷键管理、路线排序与三分页 UI
+├── world_scanner.hpp     # Game 域增量扫描器与运行时反射分类器
+└── locales/
+    └── zh-CN.json        # 简体中文本地化目录
+```
+
+### 线程域与最小权限
+
+严格遵循 Cabbird 插件线程域契约：
+- **Lifecycle 域**（`Load` / `Start` / `Stop` / `Unload`）：查询宿主服务、注册配置 Schema、绑定/释放窗口与快捷键、清理 GC 句柄与落盘队列。
+- **Game 域**（`Update`）：执行 `cabbird.unity.il2cpp` 增量扫描、服务器完成态复检、路线计算、AOI 刷新与传送请求提交。
+- **Render 域**（`Draw`）：只读原子快照渲染三分页 UI，零 IL2CPP 调用、零阻塞 I/O。
+
+插件仅申请最小必需权限，**不申请** `memory-read`、`memory-write` 与 `interop-hook`；游戏运行时服务（`cabbird.unity.il2cpp`、`cabbird.unity.player`、`cabbird.unity.player-teleport`）均声明为 `optional: true`，在离线 UI 预览环境下可优雅降级加载。
+
+---
+
+## 构建指南
+
+### 环境要求
+- Windows 10 / 11 (x64)
+- Visual Studio 2022（含 MSVC C++20 工具链）
+- CMake >= 3.22
+
+### 方式一：配合本地上游 Cabbird 仓库构建（推荐）
+
+将上游主框架克隆到本仓库根目录的 `Cabbird/`（已在 `.gitignore` 中忽略，互不干扰）：
 
 ```powershell
 git clone https://github.com/CabbirdAP/Cabbird.git Cabbird
-```
-
-后续原仓库更新时直接拉取即可：
-
-```powershell
-git -C Cabbird pull
-```
-
-### 2. 编译独立插件包
-
-```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config RelWithDebInfo
 ```
 
-也支持直接使用已安装的 `CabbirdSDK`：
+后续上游 Cabbird 框架更新时，只需执行：
+
+```powershell
+git -C Cabbird pull
+cmake --build build --config RelWithDebInfo
+```
+
+### 方式二：使用已安装的 CabbirdSDK 构建
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCabbirdSDK_DIR=C:/path/to/sdk/lib/cmake/CabbirdSDK
 cmake --build build --config RelWithDebInfo
 ```
 
-构建产物位于 `build/packages/WorldExplorer/`（包含 `plugin.dll`、`manifest.json`、`locales/zh-CN.json`），将整个目录复制到 Cabbird 的 `plugins/` 目录即可热加载。
+### 包校验
+
+构建完成后，插件包输出至 `build/packages/WorldExplorer/`（包含 `plugin.dll`、`manifest.json`、`locales/zh-CN.json`），可使用 Cabbird 提供的工具校验清单与权限声明：
+
+```powershell
+.\Cabbird\.build\windows-vs2022\RelWithDebInfo\cabbird-plugin.exe validate .\build\packages\WorldExplorer
+```
+
+---
+
+## 安装与使用
+
+1. 将构建生成的 `build/packages/WorldExplorer` 整个目录复制到 Cabbird 运行目录的 `plugins/` 下（支持热加载）。
+2. 在 Cabbird 插件管理界面启用 **探索导航（World Explorer）**。
+3. 进入游戏地图后点击 **扫描地图** 获取当前地图全量点位。
+4. 在 **分类筛选** 中按需勾选大类/细分类别、距离范围与完成态过滤规则。
+5. 在 **快捷键与传送** 中点击绑定「传送下一个 / 传送上一个 / 重新扫描」快捷键，之后按一次快捷键即可传送至当前目标，再次按下自动跳过已完成目标并前往下一个点位。
+
+---
+
+## 许可证
+
+本项目遵循 [AGPL-3.0-only](https://www.gnu.org/licenses/agpl-3.0.html) 协议开源。
