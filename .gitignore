@@ -1,0 +1,21 @@
+# Upstream Cabbird framework checkout (kept clean for independent git pull)
+/Cabbird/
+
+# Build outputs
+/build/
+/.build/
+/out/
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+
+# IDE / local files
+/.vs/
+/.vscode/
+/.idea/
+/.local/
+/.temp/
+*.user
+*.suo
