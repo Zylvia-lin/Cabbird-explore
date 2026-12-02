@@ -1,17 +1,41 @@
 # WorldExplorer（探索导航）
 
+![Status](https://img.shields.io/badge/Status-Archived-red.svg)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![Cabbird ABI](https://img.shields.io/badge/Cabbird%20SDK-ABI%20v1-brightgreen.svg)](https://github.com/CabbirdAP/Cabbird)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-lightgrey.svg)](https://learn.microsoft.com/windows/)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-orange.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
-> 只想做探索，这样或许能让你觉得相对安全一些。
+> [!IMPORTANT]
+> **项目归档公告 / Project Archived**
 >
-> **免责声明**：使用本插件可能存在未知风险，由此对游戏账号造成的封禁、数据异常或其他任何形式的损失与后果均由使用者自行承担，作者不承担任何责任。**用别怕，怕别用。**
+> 鉴于上游父级项目 [Cabbird](https://github.com/CabbirdAP/Cabbird) 已正式归档，本项目即日起亦正式停止开发与维护，仓库已转为只读归档状态，后续不再更新维护。
+>
+> 本项目最初仅出于个人对底层架构、插件机制及软件工程的技术学习与研究目的而创建，全程开源且未涉及任何商业化或盈利行为。出于对相关软件版权方、运营方及用户协议的尊重，同时也为了避免项目被误用或用于违反第三方服务条款的场景，作者决定即日起终止一切后续开发与版本分发。
+>
+> 请勿将本仓库的历史代码用于任何商业用途，或用于违反相关软件用户协议及法律法规的场景。感谢此前所有关注与交流技术实现的开发者。
 
-**WorldExplorer** 是面向 [Cabbird](https://github.com/CabbirdAP/Cabbird) 平台开发的独立大世界探索导航插件（Plugin ID：`cabbird.world-explorer`）。
+> [!IMPORTANT]
+> **Notice: This repository has been permanently archived and is no longer actively maintained.**
+>
+> As the upstream parent project [Cabbird](https://github.com/CabbirdAP/Cabbird) has been archived, this repository has also been permanently archived and will receive no further updates or maintenance.
+>
+> This project was created solely for personal technical research and educational purposes regarding software architecture and plugin systems, with no commercial intent. Out of respect for the intellectual property and Terms of Service of relevant rights holders, all development and binary distributions have been discontinued effective immediately.
+>
+> Please do not use any historical code in this repository for commercial purposes or in any manner that violates applicable laws or third-party Terms of Service. Thank you for your understanding.
 
-插件完全基于 **Cabbird 公开 C ABI v1** 与 **运行时 IL2CPP 元数据反射**实现，**无硬编码内存偏移、无 RVA 签名依赖、无代码 Hook**，具备良好的跨版本兼容性，可独立维护并无缝对接上游 Cabbird 框架更新。
+## ⚠️ 免责声明
+
+> [!NOTE]
+> **WorldExplorer** 与上游 [Cabbird](https://github.com/CabbirdAP/Cabbird) 均是面向研究、诊断与插件开发的技术学习工具，并非游戏官方支持的产品，使用风险自负，并请遵守所在地区的法律法规与游戏的用户协议。
+>
+> 日志、崩溃转储、Profile 数据与诊断包可能包含敏感信息，分享前请审查并脱敏。
+
+---
+
+**WorldExplorer** 是曾面向 [Cabbird](https://github.com/CabbirdAP/Cabbird) 平台开发的独立大世界探索导航插件（Plugin ID：`cabbird.world-explorer`）。
+
+插件完全基于 **Cabbird 公开 C ABI v1** 与 **运行时 IL2CPP 元数据反射**实现，**无硬编码内存偏移、无 RVA 签名依赖、无代码 Hook**。以下内容仅作为历史技术实现与架构文档保留。
 
 ---
 
@@ -62,27 +86,20 @@ Cabbird-explore/
 
 ---
 
-## 构建指南
+## 构建指南（历史参考）
 
 ### 环境要求
 - Windows 10 / 11 (x64)
 - Visual Studio 2022（含 MSVC C++20 工具链）
 - CMake >= 3.22
 
-### 方式一：配合本地上游 Cabbird 仓库构建（推荐）
+### 方式一：配合本地上游 Cabbird 仓库构建
 
-将上游主框架克隆到本仓库根目录的 `Cabbird/`（已在 `.gitignore` 中忽略，互不干扰）：
+将上游主框架（已归档）克隆到本仓库根目录的 `Cabbird/`（已在 `.gitignore` 中忽略，互不干扰）：
 
 ```powershell
 git clone https://github.com/CabbirdAP/Cabbird.git Cabbird
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config RelWithDebInfo
-```
-
-后续上游 Cabbird 框架更新时，只需执行：
-
-```powershell
-git -C Cabbird pull
 cmake --build build --config RelWithDebInfo
 ```
 
