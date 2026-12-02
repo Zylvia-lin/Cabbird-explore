@@ -5,6 +5,10 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-lightgrey.svg)](https://learn.microsoft.com/windows/)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-orange.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 
+> 只想做探索，这样或许能让你觉得相对安全一些。
+>
+> **免责声明**：使用本插件可能存在未知风险，由此对游戏账号造成的封禁、数据异常或其他任何形式的损失与后果均由使用者自行承担，作者不承担任何责任。**用别怕，怕别用。**
+
 **WorldExplorer** 是面向 [Cabbird](https://github.com/CabbirdAP/Cabbird) 平台开发的独立大世界探索导航插件（Plugin ID：`cabbird.world-explorer`）。
 
 插件完全基于 **Cabbird 公开 C ABI v1** 与 **运行时 IL2CPP 元数据反射**实现，**无硬编码内存偏移、无 RVA 签名依赖、无代码 Hook**，具备良好的跨版本兼容性，可独立维护并无缝对接上游 Cabbird 框架更新。
